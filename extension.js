@@ -38,17 +38,8 @@ function activate(context) {
                     try {
                         // 过滤出 'output' 事件（即调试控制台打印的内容）
                         if (message.type === 'event' && message.event === 'output') {
-                            const outputText = message.body.output;
-
-                            // Validate output exists before processing
-                            if (!outputText || typeof outputText !== 'string') {
-                                return;
-                            }
-
-                            const category = message.body.category || 'console';
-
                             if (logManager) {
-                                logManager.log(outputText, category);
+                                logManager.log(message);
                             }
                         }
                     } catch (error) {

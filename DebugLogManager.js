@@ -28,10 +28,11 @@ class DebugLogManager {
     _resolveLogFilePath() {
         // 获取工作区根目录
         const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-        const sessionId = this.session?.id || 'unknown-session';
 
-        // 使用 session.id 作为文件名（同一个调试会话用同一个文件）
-        const filename = `${sessionId}.log`;
+        // 使用本次运行的时间作为文件名
+        const now = new Date();
+        const timestamp = this._formatTimestamp(now);
+        const filename = `${timestamp}.log`;
 
         if (!workspaceRoot) {
             // 无工作区时使用临时目录
@@ -41,6 +42,22 @@ class DebugLogManager {
         // 使用工作区下的 debug-logs 目录
         const logsDir = path.join(workspaceRoot, 'debug-logs');
         return path.join(logsDir, filename);
+    }
+
+    /**
+     * 格式化时间戳为文件名
+     * @private
+     * @param {Date} date 日期对象
+     * @returns {string} 格式化后的时间戳 (YYYY-MM-DD-HH-mm-ss)
+     */
+    _formatTimestamp(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        const seconds = String(date.getSeconds()).padStart(2, '0');
+        return `${year}-${month}-${day}-${hours}-${minutes}-${seconds}`;
     }
 
     /**
@@ -69,26 +86,31 @@ class DebugLogManager {
 
     /**
      * 写入日志
-     * @param {string} output 日志内容
-     * @param {string} category 日志类别 (console, stdout, stderr, telemetry) - 指定日志的输出类型（仅用于输出通道显示）
+     * @param {object} message 完整的调试协议消息对象
      * @returns {void}
-     * @throws {TypeError} 如果 output 不是字符串类型
      */
-    log(output, category) {
-        if (typeof output !== 'string') {
-            throw new TypeError(`Log output must be a string, received: ${typeof output}`);
+    log(message) {
+        const outputText = message.body?.output;
+        if (typeof outputText !== 'string') {
+            return;
         }
 
-        // 写入输出通道（保留格式以便在 VSCode 中查看）
         const timestamp = new Date().toISOString();
+        const category = message.body?.category || 'console';
         const validCategories = ['console', 'stdout', 'stderr', 'telemetry'];
         const normalizedCategory = validCategories.includes(category) ? category : 'console';
-        const logEntry = `[${timestamp}] [${normalizedCategory}] ${output}`;
+
+        // 获取源文件路径
+        const sourcePath = message.body?.source?.path || message.body?.location?.path || '<unknown>';
+
+        // 写入输出通道（保留格式以便在 VSCode 中查看）
+        const logEntry = `[${timestamp}] [${normalizedCategory}] ${outputText}`;
         this.outputChannel.appendLine(logEntry);
 
-        // 直接写入原始输出到文件（不添加前缀）
+        // 写入文件：[输出时间] 代码文件：输出内容
+        const fileLogEntry = `[${timestamp}] ${sourcePath}: ${outputText}`;
         try {
-            fs.appendFileSync(this.logFile, output + '\n', 'utf8');
+            fs.appendFileSync(this.logFile, fileLogEntry + '\n', 'utf8');
         } catch (error) {
             this.outputChannel.appendLine(`[Error] Failed to write to log file: ${error.message}`);
         }
