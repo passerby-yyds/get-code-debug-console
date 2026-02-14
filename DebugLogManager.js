@@ -60,7 +60,7 @@ class DebugLogManager {
     /**
      * 写入日志
      * @param {string} output 日志内容
-     * @param {string} category 日志类别 (console, stdout, stderr, telemetry)
+     * @param {string} category 日志类别 (console, stdout, stderr, telemetry) - 指定日志的输出类型
      * @returns {void}
      * @throws {TypeError} 如果 output 不是字符串类型
      */
@@ -69,8 +69,12 @@ class DebugLogManager {
             throw new TypeError(`Log output must be a string, received: ${typeof output}`);
         }
 
+        // 验证 category 参数，如果无效则使用 'console' 作为默认值
+        const validCategories = ['console', 'stdout', 'stderr', 'telemetry'];
+        const normalizedCategory = validCategories.includes(category) ? category : 'console';
+
         const timestamp = new Date().toISOString();
-        const logEntry = `[${timestamp}] [${category}] ${output}`;
+        const logEntry = `[${timestamp}] [${normalizedCategory}] ${output}`;
 
         // 写入输出通道
         this.outputChannel.appendLine(logEntry);
