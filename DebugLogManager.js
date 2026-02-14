@@ -30,18 +30,21 @@ class DebugLogManager {
         const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
         const sessionId = this.session?.id || 'unknown-session';
 
+        // 使用 session.id 作为文件名（同一个调试会话用同一个文件）
+        const filename = `${sessionId}.log`;
+
         if (!workspaceRoot) {
             // 无工作区时使用临时目录
-            return path.join(os.tmpdir(), 'vscode-debug-logs', `${sessionId}.log`);
+            return path.join(os.tmpdir(), 'vscode-debug-logs', filename);
         }
 
         // 使用工作区下的 debug-logs 目录
         const logsDir = path.join(workspaceRoot, 'debug-logs');
-        return path.join(logsDir, `${sessionId}.log`);
+        return path.join(logsDir, filename);
     }
 
     /**
-     * 确保日志目录存在
+     * 确保日志目录存在并清空日志文件
      * @private
      * @returns {void}
      * @throws {Error} 如果创建目录失败则抛出错误
@@ -55,12 +58,19 @@ class DebugLogManager {
                 throw new Error(`Failed to create log directory at ${logDir}: ${error.message}`);
             }
         }
+
+        // 清空日志文件（启动时重置）
+        try {
+            fs.writeFileSync(this.logFile, '', 'utf8');
+        } catch (error) {
+            console.error(`Failed to clear log file: ${error.message}`);
+        }
     }
 
     /**
      * 写入日志
      * @param {string} output 日志内容
-     * @param {string} category 日志类别 (console, stdout, stderr, telemetry) - 指定日志的输出类型
+     * @param {string} category 日志类别 (console, stdout, stderr, telemetry) - 指定日志的输出类型（仅用于输出通道显示）
      * @returns {void}
      * @throws {TypeError} 如果 output 不是字符串类型
      */
@@ -69,19 +79,16 @@ class DebugLogManager {
             throw new TypeError(`Log output must be a string, received: ${typeof output}`);
         }
 
-        // 验证 category 参数，如果无效则使用 'console' 作为默认值
+        // 写入输出通道（保留格式以便在 VSCode 中查看）
+        const timestamp = new Date().toISOString();
         const validCategories = ['console', 'stdout', 'stderr', 'telemetry'];
         const normalizedCategory = validCategories.includes(category) ? category : 'console';
-
-        const timestamp = new Date().toISOString();
         const logEntry = `[${timestamp}] [${normalizedCategory}] ${output}`;
-
-        // 写入输出通道
         this.outputChannel.appendLine(logEntry);
 
-        // 追加写入文件
+        // 直接写入原始输出到文件（不添加前缀）
         try {
-            fs.appendFileSync(this.logFile, logEntry + '\n', 'utf8');
+            fs.appendFileSync(this.logFile, output + '\n', 'utf8');
         } catch (error) {
             this.outputChannel.appendLine(`[Error] Failed to write to log file: ${error.message}`);
         }
