@@ -28,11 +28,10 @@ class DebugLogManager {
     _resolveLogFilePath() {
         // 获取工作区根目录
         const workspaceRoot = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+        const sessionId = this.session?.id || 'unknown-session';
 
-        // 使用本次运行的时间作为文件名
-        const now = new Date();
-        const timestamp = this._formatTimestamp(now);
-        const filename = `${timestamp}.log`;
+        // 使用 session.id 作为文件名（同一调试会话用同一文件）
+        const filename = `session-${sessionId}.log`;
 
         if (!workspaceRoot) {
             // 无工作区时使用临时目录
@@ -42,22 +41,6 @@ class DebugLogManager {
         // 使用工作区下的 debug-logs 目录
         const logsDir = path.join(workspaceRoot, 'debug-logs');
         return path.join(logsDir, filename);
-    }
-
-    /**
-     * 格式化时间戳为文件名
-     * @private
-     * @param {Date} date 日期对象
-     * @returns {string} 格式化后的时间戳 (YYYY-MM-DD-HH-mm-ss)
-     */
-    _formatTimestamp(date) {
-        const year = date.getFullYear();
-        const month = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        const hours = String(date.getHours()).padStart(2, '0');
-        const minutes = String(date.getMinutes()).padStart(2, '0');
-        const seconds = String(date.getSeconds()).padStart(2, '0');
-        return `${year}-${month}-${day}-${hours}-${minutes}-${seconds}`;
     }
 
     /**
