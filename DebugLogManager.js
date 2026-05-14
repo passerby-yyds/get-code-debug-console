@@ -12,12 +12,15 @@ class DebugLogManager {
 
     /**
      * @param {vscode.DebugSession} session 调试会话
+     * @param {vscode.ExtensionContext} context 扩展上下文，用于缓存文件路径
      */
-    constructor(session) {
+    constructor(session, context) {
         this.session = session;
+        this.context = context;
         this.outputChannel = vscode.window.createOutputChannel('Debug Console Log');
         this.logFile = this._resolveLogFilePath();
         this._ensureLogDirectoryExists();
+        this._cacheLogFilePath();
     }
 
     /**
@@ -54,16 +57,18 @@ class DebugLogManager {
         if (!fs.existsSync(logDir)) {
             try {
                 fs.mkdirSync(logDir, { recursive: true });
-            } catch (error) {
-                throw new Error(`Failed to create log directory at ${logDir}: ${error.message}`);
+            } catch (err) {
+                const msg = err instanceof Error ? err.message : String(err);
+                throw new Error(`Failed to create log directory at ${logDir}: ${msg}`);
             }
         }
 
         // 清空日志文件（启动时重置）
         try {
             fs.writeFileSync(this.logFile, '', 'utf8');
-        } catch (error) {
-            console.error(`Failed to clear log file: ${error.message}`);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`Failed to clear log file: ${msg}`);
         }
     }
 
@@ -96,6 +101,17 @@ class DebugLogManager {
             fs.appendFileSync(this.logFile, fileLogEntry + '\n', 'utf8');
         } catch (error) {
             this.outputChannel.appendLine(`[Error] Failed to write to log file: ${error.message}`);
+        }
+    }
+
+    /**
+     * 缓存当前日志文件路径到 globalState
+     * @private
+     * @returns {void}
+     */
+    _cacheLogFilePath() {
+        if (this.context) {
+            this.context.globalState.update('lastDebugLogFile', this.logFile);
         }
     }
 

@@ -1,0 +1,7 @@
+[2026-02-14T17:33:35.868Z] /Users/yangzhihao/Documents/get-code-debug-console/example/test.js: Hello from debug console!
+
+[2026-02-14T17:33:35.868Z] /Users/yangzhihao/Documents/get-code-debug-console/example/test.js: This is an error message
+
+[2026-02-14T17:33:40.629Z] <unknown>: js-debug/dap/operation
+[2026-02-14T17:33:40.773Z] <unknown>: js-debug/cdp/operation
+[2026-02-14T17:33:40.782Z] <unknown>: js-debug/dap/operation

@@ -1,4 +1,5 @@
 const vscode = require('vscode');
+const fs = require('fs');
 const DebugLogManager = require('./DebugLogManager');
 
 /**
@@ -8,10 +9,21 @@ const DebugLogManager = require('./DebugLogManager');
 function activate(context) {
     console.log('调试日志捕获插件已激活！');
 
+    // 清理上次缓存的日志文件
+    const lastLogFile = context.globalState.get('lastDebugLogFile');
+    if (lastLogFile && fs.existsSync(lastLogFile)) {
+        try {
+            fs.unlinkSync(lastLogFile);
+            console.log(`已删除上次日志文件: ${lastLogFile}`);
+        } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`删除上次日志文件失败: ${msg}`);
+        }
+    }
+
     // 注册调试适配器追踪器工厂
     const trackerFactory = vscode.debug.registerDebugAdapterTrackerFactory('*', {
         createDebugAdapterTracker(session) {
-            // Validate session before creating tracker
             if (!session) {
                 console.error('Invalid session provided to tracker');
                 return null;
@@ -20,16 +32,14 @@ function activate(context) {
             let logManager = null;
 
             return {
-                // 调试会话开始时调用
                 onWillStartSession() {
                     try {
-                        // Dispose any existing logManager before creating new one
                         if (logManager) {
                             logManager.dispose();
                         }
-                        logManager = new DebugLogManager(session);
-                    } catch (error) {
-                        console.error('Failed to create DebugLogManager:', error);
+                        logManager = new DebugLogManager(session, context);
+                    } catch (err) {
+                        console.error('Failed to create DebugLogManager:', err instanceof Error ? err.message : String(err));
                     }
                 },
 
@@ -42,8 +52,8 @@ function activate(context) {
                                 logManager.log(message);
                             }
                         }
-                    } catch (error) {
-                        console.error('Error processing debug message:', error);
+                    } catch (err) {
+                        console.error('Error processing debug message:', err instanceof Error ? err.message : String(err));
                     }
                 },
 
@@ -54,8 +64,8 @@ function activate(context) {
                             logManager.dispose();
                             logManager = null;
                         }
-                    } catch (error) {
-                        console.error('Error disposing DebugLogManager:', error);
+                    } catch (err) {
+                        console.error('Error disposing DebugLogManager:', err instanceof Error ? err.message : String(err));
                     }
                 }
             };
